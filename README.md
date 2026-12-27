@@ -1,7 +1,7 @@
 # ToDo
 macOS ToDo aplikacija
 
-Nakon što je developer napustio razvoje Clear aplikacije za macOS, a stara verzija koju sam kupio više ne radi na novijim verzijama macOS uz pomoć AI napravio sam aplikaciju kako bih zadržao prepoznatljivi tijek rada i 
+Nakon što je developer napustio razvoj Clear aplikacije za macOS, a stara verzija koju sam kupio više ne radi na novijim verzijama macOS, uz pomoć AI napravio sam novu aplikaciju kako bih zadržao prepoznatljivi tijek rada i 
 paletu boja.
 
 Ovaj projekt ni na koji način nije povezan s autorima i vlasnicima napuštene aplikacije Clear.
