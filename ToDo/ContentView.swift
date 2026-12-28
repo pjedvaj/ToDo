@@ -2,7 +2,6 @@ import SwiftUI
 import SwiftData
 import AppKit
 
-
 @Model
 final class TodoItem {
     var id: UUID
@@ -17,7 +16,6 @@ final class TodoItem {
         self.sortOrder = sortOrder
     }
 }
-
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
@@ -47,7 +45,7 @@ struct ContentView: View {
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
                 (items.first?.isCompleted == true ? Color(white: 0.14) : colorForIndex(0, total: totalRowCount))
-                    .frame(height: 120)
+                    .frame(height: trafficLightsHeight + 12)
                 Color.black
             }
             .ignoresSafeArea()
@@ -60,19 +58,20 @@ struct ContentView: View {
                 .frame(height: 0)
                 
                 LazyVStack(spacing: 0) {
+                    Color.clear
+                        .frame(height: trafficLightsHeight)
+                    
                     if isCreatingAtTop || pullOffset > 10 {
                         pullToCreateRow
                     }
                     
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         let isBeingDragged = (draggedItem?.id == item.id)
-                        let needsTopSpace = (index == 0 && !isCreatingAtTop && pullOffset <= 10)
                         
                         TaskRow(
                             item: item,
                             color: colorForIndex(index, total: totalRowCount),
                             rowHeight: rowHeight,
-                            topPadding: needsTopSpace ? trafficLightsHeight : 0,
                             isEditing: editingItemID == item.id,
                             isBeingDragged: isBeingDragged,
                             dragOffsetY: isBeingDragged ? calculateVisualOffsetY(for: index) : 0,
@@ -140,31 +139,25 @@ struct ContentView: View {
     
     private var pullToCreateRow: some View {
         let progress = min(max(pullOffset / pullThreshold, 0), 1)
-        let activeHeight = isCreatingAtTop ? (rowHeight + trafficLightsHeight) : (rowHeight * progress)
+        let activeHeight = isCreatingAtTop ? rowHeight : (rowHeight * progress)
         
-        return VStack(spacing: 0) {
+        return ZStack(alignment: .leading) {
             if isCreatingAtTop {
-                Spacer().frame(height: trafficLightsHeight)
-            }
-            
-            ZStack(alignment: .leading) {
-                if isCreatingAtTop {
-                    TextField("Novi zadatak...", text: $newTopTitle)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundColor(.white)
-                        .focused($isTopInputFocused)
-                        .padding(.horizontal, 20)
-                        .frame(height: rowHeight)
-                        .onSubmit(saveNewTopItem)
-                        .onExitCommand(perform: cancelAllCreations)
-                } else {
-                    Text(progress >= 1.0 ? "Pusti za novi zadatak" : "Povuci za novi zadatak...")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.85))
-                        .padding(.horizontal, 20)
-                        .frame(height: rowHeight * progress)
-                }
+                TextField("Novi zadatak...", text: $newTopTitle)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(.white)
+                    .focused($isTopInputFocused)
+                    .padding(.horizontal, 20)
+                    .frame(height: rowHeight)
+                    .onSubmit(saveNewTopItem)
+                    .onExitCommand(perform: cancelAllCreations)
+            } else {
+                Text(progress >= 1.0 ? "Pusti za novi zadatak" : "Povuci za novi zadatak...")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.85))
+                    .padding(.horizontal, 20)
+                    .frame(height: rowHeight * progress)
             }
         }
         .frame(maxWidth: .infinity)
@@ -179,25 +172,17 @@ struct ContentView: View {
     }
     
     private var bottomCreateRow: some View {
-        let needsTopSpace = (items.isEmpty && !isCreatingAtTop)
-        
-        return VStack(spacing: 0) {
-            if needsTopSpace {
-                Spacer().frame(height: trafficLightsHeight)
-            }
-            
-            HStack {
-                TextField("Novi zadatak...", text: $newBottomTitle)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(.white)
-                    .focused($isBottomInputFocused)
-                    .onSubmit(saveNewBottomItem)
-                    .onExitCommand(perform: cancelAllCreations)
-            }
-            .padding(.horizontal, 20)
-            .frame(height: rowHeight)
+        HStack {
+            TextField("Novi zadatak...", text: $newBottomTitle)
+                .textFieldStyle(.plain)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundColor(.white)
+                .focused($isBottomInputFocused)
+                .onSubmit(saveNewBottomItem)
+                .onExitCommand(perform: cancelAllCreations)
         }
+        .padding(.horizontal, 20)
+        .frame(height: rowHeight)
         .background(colorForIndex(items.count, total: totalRowCount))
     }
     
@@ -376,7 +361,6 @@ struct TaskRow: View {
     let item: TodoItem
     let color: Color
     let rowHeight: CGFloat
-    let topPadding: CGFloat
     let isEditing: Bool
     let isBeingDragged: Bool
     let dragOffsetY: CGFloat
@@ -408,38 +392,31 @@ struct TaskRow: View {
                         .opacity(offset < -20 ? Double(min(-offset / 80, 1)) : 0)
                 }
                 .padding(.horizontal, 25)
-                .padding(.top, topPadding)
             }
             
-            VStack(spacing: 0) {
-                if topPadding > 0 {
-                    Spacer().frame(height: topPadding)
+            HStack {
+                if isEditing {
+                    TextField("", text: $draftText)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundColor(.white)
+                        .focused($isTextFieldFocused)
+                        .onSubmit {
+                            onFinishEditing(draftText)
+                        }
+                        .onExitCommand {
+                            onCancelEditing()
+                        }
+                } else {
+                    Text(item.title)
+                        .font(.system(size: 18, weight: .semibold))
+                        .strikethrough(item.isCompleted)
+                        .foregroundColor(item.isCompleted ? .white.opacity(0.35) : .white)
+                    Spacer()
                 }
-                
-                HStack {
-                    if isEditing {
-                        TextField("", text: $draftText)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(.white)
-                            .focused($isTextFieldFocused)
-                            .onSubmit {
-                                onFinishEditing(draftText)
-                            }
-                            .onExitCommand {
-                                onCancelEditing()
-                            }
-                    } else {
-                        Text(item.title)
-                            .font(.system(size: 18, weight: .semibold))
-                            .strikethrough(item.isCompleted)
-                            .foregroundColor(item.isCompleted ? .white.opacity(0.35) : .white)
-                        Spacer()
-                    }
-                }
-                .padding(.horizontal, 20)
-                .frame(height: rowHeight)
             }
+            .padding(.horizontal, 20)
+            .frame(height: rowHeight)
             .background(item.isCompleted ? Color(white: 0.14) : color)
             .scaleEffect(isBeingDragged ? 1.03 : 1.0)
             .shadow(color: isBeingDragged ? .black.opacity(0.45) : .clear, radius: 10, y: 5)
